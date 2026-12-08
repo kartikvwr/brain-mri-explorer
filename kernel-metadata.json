@@ -1,0 +1,11 @@
+{
+  "id": "kartikouhigu/brisc-mri-classification-and-segmentation",
+  "title": "BRISC MRI Classification and Segmentation",
+  "code_file": "train.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": false,
+  "dataset_sources": ["briscdataset/brisc2025"]
+}
