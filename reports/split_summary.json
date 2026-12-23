@@ -1,0 +1,14 @@
+{
+  "train": {
+    "count": 1024,
+    "ordered_names_sha256": "1e3de4ba791e641d64b72dd4f66a6838e252f8456feb45314ad8985c1ed67207"
+  },
+  "validation": {
+    "count": 730,
+    "ordered_names_sha256": "8fbe154bf956f87c2f9a346ae7485d1102c1bce8268e5ed8e37cb7ea946be97f"
+  },
+  "test": {
+    "count": 992,
+    "ordered_names_sha256": "1ce4f8511b9e8473f084c11dfe0f7b1a08c217f4130fd0611e2fc0cb14670e61"
+  }
+}

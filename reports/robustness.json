@@ -1,0 +1,294 @@
+{
+  "split": "test",
+  "count": 992,
+  "ordered_names_sha256": "1ce4f8511b9e8473f084c11dfe0f7b1a08c217f4130fd0611e2fc0cb14670e61",
+  "classes": [
+    "glioma",
+    "meningioma",
+    "no_tumor",
+    "pituitary"
+  ],
+  "seed": 42,
+  "batch": 32,
+  "device": "cpu",
+  "torch_version": "2.8.0+cpu",
+  "checkpoint_sha256": "af1d509c49c050c1532dc5369d7ca311f0eee1f420f348e7acdd1e63b259c655",
+  "conditions": {
+    "clean": {
+      "slices": 992,
+      "correct": 893,
+      "accuracy": 0.9002016129032258,
+      "macro_f1": 0.8915161935093564,
+      "per_class": {
+        "glioma": {
+          "precision": 0.975103734439834,
+          "recall": 0.9288537549407114,
+          "f1-score": 0.951417004048583,
+          "support": 253.0
+        },
+        "meningioma": {
+          "precision": 0.9285714285714286,
+          "recall": 0.7366666666666667,
+          "f1-score": 0.8215613382899628,
+          "support": 300.0
+        },
+        "no_tumor": {
+          "precision": 0.7040816326530612,
+          "recall": 0.9928057553956835,
+          "f1-score": 0.8238805970149253,
+          "support": 139.0
+        },
+        "pituitary": {
+          "precision": 0.943217665615142,
+          "recall": 0.9966666666666667,
+          "f1-score": 0.9692058346839546,
+          "support": 300.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          235,
+          16,
+          0,
+          2
+        ],
+        [
+          6,
+          221,
+          58,
+          15
+        ],
+        [
+          0,
+          0,
+          138,
+          1
+        ],
+        [
+          0,
+          1,
+          0,
+          299
+        ]
+      ],
+      "positive_slices": 853,
+      "positive_slice_dice": 0.6629468635478513,
+      "positive_slice_iou": 0.5437393653880371,
+      "missed_masks": 27,
+      "nonempty_on_empty": 10,
+      "dice_by_true_class": {
+        "glioma": 0.5098455241767305,
+        "meningioma": 0.7315017513843579,
+        "pituitary": 0.72350743858099
+      },
+      "class_changes_from_clean": 0
+    },
+    "noise_sd_0.05": {
+      "slices": 992,
+      "correct": 536,
+      "accuracy": 0.5403225806451613,
+      "macro_f1": 0.5211886868301157,
+      "per_class": {
+        "glioma": {
+          "precision": 0.835820895522388,
+          "recall": 0.22134387351778656,
+          "f1-score": 0.35,
+          "support": 253.0
+        },
+        "meningioma": {
+          "precision": 0.5892857142857143,
+          "recall": 0.44,
+          "f1-score": 0.5038167938931297,
+          "support": 300.0
+        },
+        "no_tumor": {
+          "precision": 0.29464285714285715,
+          "recall": 0.9496402877697842,
+          "f1-score": 0.4497444633730835,
+          "support": 139.0
+        },
+        "pituitary": {
+          "precision": 0.8537549407114624,
+          "recall": 0.72,
+          "f1-score": 0.7811934900542495,
+          "support": 300.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          56,
+          81,
+          100,
+          16
+        ],
+        [
+          8,
+          132,
+          140,
+          20
+        ],
+        [
+          2,
+          4,
+          132,
+          1
+        ],
+        [
+          1,
+          7,
+          76,
+          216
+        ]
+      ],
+      "positive_slices": 853,
+      "positive_slice_dice": 0.1624480242522995,
+      "positive_slice_iou": 0.12156494170195618,
+      "missed_masks": 503,
+      "nonempty_on_empty": 8,
+      "dice_by_true_class": {
+        "glioma": 0.04896910949938625,
+        "meningioma": 0.16100013838017707,
+        "pituitary": 0.2595964615660456
+      },
+      "class_changes_from_clean": 383
+    },
+    "blur_sigma_1.5": {
+      "slices": 992,
+      "correct": 838,
+      "accuracy": 0.844758064516129,
+      "macro_f1": 0.8495512691377921,
+      "per_class": {
+        "glioma": {
+          "precision": 0.8766519823788547,
+          "recall": 0.7865612648221344,
+          "f1-score": 0.8291666666666667,
+          "support": 253.0
+        },
+        "meningioma": {
+          "precision": 0.7766666666666666,
+          "recall": 0.7766666666666666,
+          "f1-score": 0.7766666666666666,
+          "support": 300.0
+        },
+        "no_tumor": {
+          "precision": 0.8496732026143791,
+          "recall": 0.935251798561151,
+          "f1-score": 0.8904109589041096,
+          "support": 139.0
+        },
+        "pituitary": {
+          "precision": 0.8846153846153846,
+          "recall": 0.92,
+          "f1-score": 0.9019607843137255,
+          "support": 300.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          199,
+          40,
+          0,
+          14
+        ],
+        [
+          23,
+          233,
+          23,
+          21
+        ],
+        [
+          1,
+          7,
+          130,
+          1
+        ],
+        [
+          4,
+          20,
+          0,
+          276
+        ]
+      ],
+      "positive_slices": 853,
+      "positive_slice_dice": 0.5470568464719866,
+      "positive_slice_iou": 0.4258193073524963,
+      "missed_masks": 23,
+      "nonempty_on_empty": 97,
+      "dice_by_true_class": {
+        "glioma": 0.37134994422203776,
+        "meningioma": 0.689273996611117,
+        "pituitary": 0.5530191838969798
+      },
+      "class_changes_from_clean": 156
+    },
+    "half_resolution": {
+      "slices": 992,
+      "correct": 885,
+      "accuracy": 0.8921370967741935,
+      "macro_f1": 0.890074510578907,
+      "per_class": {
+        "glioma": {
+          "precision": 0.9297520661157025,
+          "recall": 0.8893280632411067,
+          "f1-score": 0.9090909090909091,
+          "support": 253.0
+        },
+        "meningioma": {
+          "precision": 0.8773234200743495,
+          "recall": 0.7866666666666666,
+          "f1-score": 0.8295254833040422,
+          "support": 300.0
+        },
+        "no_tumor": {
+          "precision": 0.7953216374269005,
+          "recall": 0.9784172661870504,
+          "f1-score": 0.8774193548387097,
+          "support": 139.0
+        },
+        "pituitary": {
+          "precision": 0.9290322580645162,
+          "recall": 0.96,
+          "f1-score": 0.9442622950819672,
+          "support": 300.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          225,
+          23,
+          0,
+          5
+        ],
+        [
+          13,
+          236,
+          35,
+          16
+        ],
+        [
+          2,
+          0,
+          136,
+          1
+        ],
+        [
+          2,
+          10,
+          0,
+          288
+        ]
+      ],
+      "positive_slices": 853,
+      "positive_slice_dice": 0.6309038810506052,
+      "positive_slice_iou": 0.5071947448258654,
+      "missed_masks": 21,
+      "nonempty_on_empty": 52,
+      "dice_by_true_class": {
+        "glioma": 0.4609219471104911,
+        "meningioma": 0.736622378999228,
+        "pituitary": 0.668536814058145
+      },
+      "class_changes_from_clean": 70
+    }
+  }
+}

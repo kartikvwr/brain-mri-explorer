@@ -1,3 +1,16 @@
 .venv*/
 __pycache__/
 .DS_Store
+
+# Keep labs, checkpoints, slice-level outputs and local data off GitHub.
+runs/
+data/
+brisc2025/
+*.pt
+**/splits.csv
+**/train_files.txt
+**/test_predictions.csv
+**/errors.csv
+**/mask_errors.csv
+**/cam_*.png
+.ruff_cache/

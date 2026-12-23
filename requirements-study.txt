@@ -1,0 +1,3 @@
+-r requirements.txt
+# Extra dependency only for the three alternative backbones.
+torchvision>=0.19,<1

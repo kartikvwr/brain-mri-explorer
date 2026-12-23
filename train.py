@@ -6,6 +6,7 @@ import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import torch
@@ -35,34 +36,44 @@ class BrainNet(nn.Module):
         self.dec1 = block(24 + 16, 16)
         self.mask = nn.Conv2d(16, 1, 1)
 
-    def forward(self, x):
+    def encode(self, x):
         a = self.enc1(x)
         b = self.enc2(a)
         c = self.enc3(b)
         d = self.enc4(c)
+        return a, b, c, d
+
+    def forward(self, x):
+        a, b, c, d = self.encode(x)
         v = d
         for skip, decoder in [(c, self.dec3), (b, self.dec2), (a, self.dec1)]:
             v = decoder(torch.cat((F.interpolate(v, scale_factor=2, mode="nearest"), skip), 1))
-        return self.classifier(d), F.interpolate(self.mask(v), scale_factor=2, mode="bilinear", align_corners=False)
+        return self.classifier(d), F.interpolate(self.mask(v), size=x.shape[-2:], mode="bilinear", align_corners=False)
 
 
 def pixels(im):
     return np.asarray(im.convert("L").resize((SIZE, SIZE), Image.Resampling.BILINEAR))
 
 
-def main(root, out, epochs, batch):
-    from sklearn.model_selection import train_test_split
-    from sklearn.metrics import classification_report, confusion_matrix, r2_score
+class BRISCData(NamedTuple):
+    paths: list[Path]
+    labels: np.ndarray
+    images: torch.Tensor
+    targets: torch.Tensor
+    masks: torch.Tensor
+    train: list[int]
+    validation: list[int]
+    test: list[int]
 
-    torch.manual_seed(42)
-    rng = np.random.default_rng(42)
-    torch.set_num_threads(4)
-    device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
-    print("Device:", device, flush=True)
-    out.mkdir(parents=True, exist_ok=True)
-    paths = sorted((root / "classification_task").glob("*/*/*.jpg"))
-    if not paths:
-        raise ValueError(f"No classification images at {root}")
+
+def load_brisc(root, out, device) -> BRISCData:
+    """Use the same image-level split and preprocessing in every experiment."""
+    from sklearn.model_selection import train_test_split
+
+    paths = [path for split in ("test", "train")
+             for path in sorted((root / "classification_task" / split).glob("*/*.jpg"))]
+    if {p.parts[-3] for p in paths} != {"train", "test"}:
+        raise ValueError(f"Expected both train and test images in {root / 'classification_task'}")
 
     def load(path):
         split, label = path.parts[-3:-1]
@@ -96,9 +107,58 @@ def main(root, out, epochs, batch):
     y = torch.from_numpy(labels).to(device)
     masks = torch.from_numpy(np.stack([r[1] for r in rows])[:,None]).to(device)
     del rows
-    model = BrainNet().to(device, memory_format=torch.channels_last)
-    opt = torch.optim.AdamW(model.parameters(), lr=.001)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(opt, epochs, eta_min=.00008)
+    return BRISCData(paths, labels, x, y, masks, train, val, test)
+
+
+def main(root, out, epochs, batch):
+    torch.manual_seed(42)
+    torch.set_num_threads(4)
+    device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
+    print("Device:", device, flush=True)
+    out.mkdir(parents=True, exist_ok=True)
+    data = load_brisc(root, out, device)
+    fit(BrainNet(), data, out, epochs, batch, evaluate_test=True)
+
+
+def multitask_loss(logits, seg, labels, mask, classification="ce", segmentation="bce_dice"):
+    """Changing one term leaves the other head and weighting untouched."""
+    if classification not in ("ce", "focal") or segmentation not in ("bce_dice", "bce", "dice"):
+        raise ValueError("Unknown loss configuration")
+    ce = F.cross_entropy(logits, labels, reduction="none")
+    if classification == "focal":
+        ce = (1 - torch.exp(-ce)).square() * ce
+    loss = ce.mean()
+    if segmentation != "dice":
+        loss = loss + F.binary_cross_entropy_with_logits(seg, mask)
+    if segmentation != "bce":
+        prob = seg.float().sigmoid()
+        dims = (1, 2, 3)
+        soft_dice = (2 * (prob * mask).sum(dims) + 1) / (prob.sum(dims) + mask.sum(dims) + 1)
+        loss = loss + (1 - soft_dice.mean())
+    return loss
+
+
+def add_training_noise(images, generator):
+    """Independently corrupt half the batch in expectation, without touching the labels."""
+    apply = torch.rand((len(images), 1, 1, 1), generator=generator) < 0.5
+    noise = torch.randn(images.shape, generator=generator) * 0.05
+    return (images + (apply * noise).to(images.device)).clamp(0, 1)
+
+
+def fit(model, data, out, epochs, batch, *, classification="ce", segmentation="bce_dice",
+        evaluate_test=False, seed=42, learning_rate=.001, augment_noise=False):
+    """Select by validation F1 + Dice. Comparisons never evaluate test by default."""
+    from sklearn.metrics import classification_report, confusion_matrix, r2_score
+
+    if epochs < 1 or batch < 1:
+        raise ValueError("Epochs and batch size must be positive")
+    paths, labels, x, y, masks, train, val, test = data
+    device = x.device
+    rng = np.random.default_rng(seed)
+    noise_rng = torch.Generator().manual_seed(seed + 1)
+    model = model.to(device, memory_format=torch.channels_last)
+    opt = torch.optim.AdamW(model.parameters(), lr=learning_rate)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(opt, epochs, eta_min=.08 * learning_rate)
     scaler = torch.amp.GradScaler("cuda", enabled=device.type=="cuda")
 
     def inputs(ii):
@@ -107,7 +167,7 @@ def main(root, out, epochs, batch):
     @torch.inference_mode()
     def evaluate(indices):
         model.eval()
-        pred, inter, total, union, truth_area, pred_area = [], [], [], [], [], []
+        pred, inter, union, truth_area, pred_area = [], [], [], [], []
         for ii in np.array_split(indices, (len(indices)+batch-1)//batch):
             logits, seg = model(inputs(ii))
             p, t = seg > 0, masks[ii].bool()
@@ -121,7 +181,7 @@ def main(root, out, epochs, batch):
         report = classification_report(labels[indices],pred,target_names=CLASSES,output_dict=True,zero_division=0)
         return dict(classification=report, confusion_matrix=confusion_matrix(labels[indices],pred).tolist(),
                     positive_slice_dice=float(dice.mean()),positive_slice_iou=float(iou.mean()),positive_slices=int(positives.sum()),
-                    area_fraction_rmse=float(np.sqrt(np.mean(((p-t)/SIZE**2)**2))),area_fraction_r2=r2_score(t,p)), list(zip(pred,t,p,hits))
+                    area_fraction_rmse=float(np.sqrt(np.mean(((p-t)/SIZE**2)**2))),area_fraction_r2=r2_score(t,p)), list(zip(pred,t,p,hits,strict=True))
 
     best, history = -1, []
     for epoch in range(1,epochs+1):
@@ -132,13 +192,12 @@ def main(root, out, epochs, batch):
             image, mask = inputs(ii), masks[ii].float()
             if rng.random()<.5:
                 image, mask = image.flip([-1]), mask.flip([-1])
+            if augment_noise:
+                image = add_training_noise(image, noise_rng)
             opt.zero_grad(set_to_none=True)
             with torch.autocast("cuda",enabled=device.type=="cuda"):
                 logits, seg = model(image)
-                prob = seg.float().sigmoid()
-                dims = (1,2,3)
-                dice_loss = 1-((2*(prob*mask).sum(dims)+1)/(prob.sum(dims)+mask.sum(dims)+1)).mean()
-                loss = F.cross_entropy(logits,y[ii])+F.binary_cross_entropy_with_logits(seg,mask)+dice_loss
+                loss = multitask_loss(logits, seg, y[ii], mask, classification, segmentation)
             scaler.scale(loss).backward()
             scaler.step(opt)
             scaler.update()
@@ -148,17 +207,23 @@ def main(root, out, epochs, batch):
         dice = metrics["positive_slice_dice"]
         history.append(dict(epoch=epoch,macro_f1=f1,dice=dice,seconds=time.monotonic()-start))
         print(history[-1],flush=True)
+        if not np.isfinite(f1+dice):
+            raise FloatingPointError("Non-finite validation metrics")
         if f1+dice > best:
             best, selected = f1+dice, epoch
             torch.save(model.state_dict(),out/"model.pt")
     model.load_state_dict(torch.load(out/"model.pt",map_location=device,weights_only=True))
+    if not evaluate_test:
+        result, _ = evaluate(val)
+        result.update(selected_epoch=selected, history=history, train=len(train), validation=len(val))
+        return result
     final, predictions = evaluate(test)
     with (out/"test_predictions.csv").open("w") as fp:
         w = csv.writer(fp)
         w.writerow(["filename","truth","prediction","truth_pixels","predicted_pixels","intersection"])
-        w.writerows((paths[i].name,CLASSES[labels[i]],CLASSES[p],t,a,h) for i,(p,t,a,h) in zip(test,predictions))
+        w.writerows((paths[i].name,CLASSES[labels[i]],CLASSES[p],t,a,h) for i,(p,t,a,h) in zip(test,predictions,strict=True))
     final.update(classes=CLASSES, selected_epoch=selected, history=history, train=len(train), validation=len(val),
-                 test=len(test), duplicates_removed=len(paths)-len(seen),device=str(device),
+                 test=len(test), duplicates_removed=len(paths)-len(train)-len(val)-len(test),device=str(device),
                  hardware=torch.cuda.get_device_name(0) if device.type=="cuda" else str(device),torch_version=str(torch.__version__))
     (out/"metrics.json").write_text(json.dumps(final,indent=2))
     print("Finished",flush=True)
